@@ -11,3 +11,16 @@ export default function PrimaryButton({ children, onClick, icon: Icon, className
     </button>
   );
 }
+
+
+// // Mocking imported UI components
+// const PrimaryButton = ({ children, icon: Icon, className, onClick, disabled }) => (
+//   <button 
+//     disabled={disabled}
+//     onClick={onClick}
+//     className={`bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black text-xs uppercase tracking-widest py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${className}`}
+//   >
+//     {Icon && <Icon size={16} />}
+//     {children}
+//   </button>
+// );

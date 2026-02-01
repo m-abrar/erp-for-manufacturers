@@ -1,28 +1,28 @@
 import React, { useState, useMemo } from 'react';
 import {
   Trash2,
+  Edit2,
   Save,
   ArrowLeft,
   ChevronDown,
   AlertCircle,
-  Plus
+  Plus,
+  X,
+  Search,
+  Check,
+  DollarSign,
+  TrendingUp
 } from 'lucide-react';
-
 import PrimaryButton from '../../components/ui/PrimaryButton';
 import SecondaryButton from '../../components/ui/SecondaryButton';
-
-const MOCK_CLIENTS = [
-  'Nike Global',
-  'Adidas Ltd',
-  'Lululemon',
-  'Zara Group',
-  'H&M Global',
-  'Uniqlo'
-];
+import SectionHeader from './SectionHeader';
+import AddArticleModal from './AddArticleModal';
+import OrderInformationForm from './OrderInformationForm';
 
 const CreateOrderView = ({ onBack, onSave }) => {
-  const [clientSearch, setClientSearch] = useState('');
-  const [showClients, setShowClients] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingArticle, setEditingArticle] = useState(null); // Tracks article being edited
+  const [newExtra, setNewExtra] = useState({ label: '', amount: '' });
 
   const [formData, setFormData] = useState({
     client: '',
@@ -30,258 +30,241 @@ const CreateOrderView = ({ onBack, onSave }) => {
     orderDate: new Date().toISOString().split('T')[0],
     dueDate: '',
     notes: '',
-    articles: [
-      { id: Date.now(), name: '', variant: 'M / Blue', qty: 0, cost: 0 }
-    ]
+    articles: [],
+    extraCosts: [],
+    saleValue: 0
   });
 
-  const filteredClients = MOCK_CLIENTS.filter(c =>
-    c.toLowerCase().includes(clientSearch.toLowerCase())
-  );
+  // --- LOGIC: CALCULATIONS ---
+  const totalCost = useMemo(() => {
+    const articlesTotal = formData.articles.reduce((acc, a) => acc + (a.qty * a.cost), 0);
+    const extrasTotal = formData.extraCosts.reduce((acc, e) => acc + Number(e.amount), 0);
+    return articlesTotal + extrasTotal;
+  }, [formData.articles, formData.extraCosts]);
 
-  const total = useMemo(
-    () => formData.articles.reduce((acc, a) => acc + a.qty * a.cost, 0),
-    [formData.articles]
-  );
+  const margin = useMemo(() => {
+    return (formData.saleValue || 0) - totalCost;
+  }, [formData.saleValue, totalCost]);
 
-  const updateArticle = (id, field, val) => {
-    setFormData({
-      ...formData,
-      articles: formData.articles.map(a =>
-        a.id === id ? { ...a, [field]: val } : a
-      )
-    });
+  // --- LOGIC: HANDLERS ---
+  const handleInputChange = (field, val) => setFormData(p => ({ ...p, [field]: val }));
+
+  const handleSaveArticle = (articleData) => {
+    if (editingArticle) {
+      // UPDATE existing article
+      setFormData(prev => ({
+        ...prev,
+        articles: prev.articles.map(a => 
+          a.id === editingArticle.id ? { ...articleData, id: a.id } : a
+        )
+      }));
+    } else {
+      // ADD new article
+      setFormData(prev => ({
+        ...prev,
+        articles: [...prev.articles, { id: Date.now(), ...articleData }]
+      }));
+    }
+    setEditingArticle(null);
+    setIsModalOpen(false);
   };
 
-  const addRow = () => {
-    setFormData({
-      ...formData,
-      articles: [
-        ...formData.articles,
-        { id: Date.now(), name: '', variant: 'M / Blue', qty: 0, cost: 0 }
-      ]
-    });
+  const handleEditClick = (article) => {
+    setEditingArticle(article);
+    setIsModalOpen(true);
   };
 
   const removeRow = (id) => {
-    if (formData.articles.length === 1) return;
-    setFormData({
-      ...formData,
-      articles: formData.articles.filter(a => a.id !== id)
-    });
+    setFormData(prev => ({ ...prev, articles: prev.articles.filter(a => a.id !== id) }));
+  };
+
+  const handleAddExtra = () => {
+    if (!newExtra.label || !newExtra.amount) return;
+    setFormData(prev => ({
+      ...prev,
+      extraCosts: [...prev.extraCosts, { id: Date.now(), ...newExtra, amount: parseFloat(newExtra.amount) }]
+    }));
+    setNewExtra({ label: '', amount: '' });
+  };
+
+  const removeExtraCost = (id) => {
+    setFormData(prev => ({ 
+      ...prev, 
+      extraCosts: prev.extraCosts.filter(e => e.id !== id) 
+    }));
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in slide-in-from-bottom-2 duration-300">
-      {/* LEFT */}
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in slide-in-from-bottom-2 duration-300 max-w-7xl mx-auto">
+      
+      {/* LEFT: FORMS */}
       <div className="lg:col-span-8 space-y-6">
-        {/* Order Info */}
+        <OrderInformationForm formData={formData} onInputChange={handleInputChange} />
+
         <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-          <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-            <div className="w-1.5 h-4 bg-blue-600 rounded-full" />
-            Order Information
-          </h3>
+          <div className="flex justify-between items-center">
+            <SectionHeader title="Configuration" />
+            <PrimaryButton 
+              onClick={() => {
+                setEditingArticle(null);
+                setIsModalOpen(true);
+              }} 
+              className="py-2 px-4 rounded-lg"
+            >
+              <Plus size={14} /> Add Item
+            </PrimaryButton>
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Client */}
-            <div className="space-y-2 relative">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Client Name
-              </label>
-              <div className="relative">
-                <input
-                  value={clientSearch}
-                  onChange={(e) => {
-                    setClientSearch(e.target.value);
-                    setShowClients(true);
-                  }}
-                  onFocus={() => setShowClients(true)}
-                  placeholder="Search client..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:bg-white outline-none"
-                />
-                <ChevronDown
-                  size={16}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300"
-                />
-
-                {showClients && clientSearch && (
-                  <div className="absolute z-50 mt-2 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-48 overflow-y-auto">
-                    {filteredClients.map(c => (
-                      <button
-                        key={c}
-                        onClick={() => {
-                          setClientSearch(c);
-                          setFormData({ ...formData, client: c });
-                          setShowClients(false);
-                        }}
-                        className="w-full text-left px-4 py-3 text-sm font-bold hover:bg-blue-50"
-                      >
-                        {c}
-                      </button>
-                    ))}
+          <div className="space-y-3">
+            {formData.articles.length === 0 ? (
+              <div className="border-2 border-dashed border-slate-100 rounded-2xl p-12 text-center">
+                <p className="text-slate-400 text-sm font-bold">No articles added yet.</p>
+              </div>
+            ) : (
+              formData.articles.map((a) => (
+                <div key={a.id} className="grid grid-cols-12 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100 items-center group">
+                  <div className="col-span-5">
+                    <p className="text-[10px] font-black text-slate-400 uppercase">Article</p>
+                    <p className="text-sm font-black text-slate-800">{a.name}</p>
+                    <div className="grid grid-cols-3 gap-4 border-t border-slate-200 pt-3">
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Front Note</p>
+                        <p className="text-xs font-bold text-slate-700">{a.productionNotes?.front || '—'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Back Note</p>
+                        <p className="text-xs font-bold text-slate-700">{a.productionNotes?.back || '—'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Additional</p>
+                        <p className="text-xs font-bold text-slate-500 italic truncate">{a.productionNotes?.additional || '—'}</p>
+                      </div>
+                    </div>
                   </div>
-                )}
+                  <div className="col-span-2 text-center">
+                    <p className="text-[10px] font-black text-slate-400 uppercase">Qty</p>
+                    <p className="text-sm font-black">{a.qty}</p>
+                  </div>
+                  <div className="col-span-2 text-center">
+                    <p className="text-[10px] font-black text-slate-400 uppercase">Cost</p>
+                    <p className="text-sm font-black">${a.cost.toLocaleString()}</p>
+                  </div>
+                  <div className="col-span-2 text-right">
+                    <p className="text-[10px] font-black text-slate-400 uppercase">Subtotal</p>
+                    <p className="text-sm font-black text-blue-600">${(a.qty * a.cost).toLocaleString()}</p>
+                  </div>
+                  
+                  {/* ACTIONS: EDIT & DELETE */}
+                  <div className="col-span-1 flex flex-col items-center gap-2">
+                    <button 
+                      onClick={() => handleEditClick(a)}
+                      className="text-slate-300 hover:text-blue-500 transition-colors"
+                      title="Edit Item"
+                    >
+                      <Edit2 size={15} />
+                    </button>
+                    <button 
+                      onClick={() => removeRow(a.id)} 
+                      className="text-slate-300 hover:text-rose-500 transition-colors"
+                      title="Remove Item"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* RIGHT: SUMMARY */}
+      <div className="lg:col-span-4 space-y-6">
+        <div className="bg-slate-900 text-white p-8 rounded-3xl shadow-2xl relative overflow-hidden">
+          <div className="relative z-10 space-y-4">
+            <h3 className="text-xs font-black text-blue-400 uppercase tracking-widest">Grand Total Cost</h3>
+            <span className="text-4xl font-black text-white tabular-nums">${totalCost.toLocaleString()}</span>
+            
+            <div className="h-px bg-slate-800 my-4" />
+            
+            <div className="space-y-1">
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Expected Invoice/Sale Value</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-bold">$</span>
+                <input 
+                  type="number"
+                  value={formData.saleValue || ''}
+                  onChange={(e) => handleInputChange('saleValue', parseFloat(e.target.value))}
+                  placeholder="0.00"
+                  className="w-full bg-slate-800/50 border border-slate-700 rounded-xl py-3 pl-8 pr-4 text-xl font-black text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all placeholder:text-slate-600"
+                />
               </div>
             </div>
 
-            {/* Lot */}
-            <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Lot Number
-              </label>
-              <input
-                value={formData.lot}
-                onChange={(e) => setFormData({ ...formData, lot: e.target.value })}
-                placeholder="L-450"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold"
-              />
-            </div>
-
-            {/* Dates */}
-            <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Order Date
-              </label>
-              <input
-                type="date"
-                value={formData.orderDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, orderDate: e.target.value })
-                }
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Due Date
-              </label>
-              <input
-                type="date"
-                value={formData.dueDate}
-                onChange={(e) =>
-                  setFormData({ ...formData, dueDate: e.target.value })
-                }
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold"
-              />
+            <div className={`flex justify-between items-center p-3 rounded-xl border ${margin >= 0 ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-rose-500/10 border-rose-500/20'}`}>
+              <div className="flex items-center gap-2">
+                <TrendingUp size={14} className={margin >= 0 ? 'text-emerald-400' : 'text-rose-400'} />
+                <span className="text-[10px] font-black uppercase">Net Margin</span>
+              </div>
+              <span className={`text-sm font-black ${margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {margin >= 0 ? '+' : ''}${margin.toLocaleString()}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Batch Config */}
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-              <div className="w-1.5 h-4 bg-blue-600 rounded-full" />
-              Batch Configuration
-            </h3>
-            <button
-              onClick={addRow}
-              className="flex items-center gap-2 text-[10px] font-black text-blue-600 uppercase bg-blue-50 px-3 py-1.5 rounded-lg"
+        {/* EXTRA COSTS UI */}
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h4 className="text-[10px] font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+            <DollarSign size={14} className="text-blue-600" /> Extra Costs
+          </h4>
+          
+          <div className="flex gap-2">
+            <input 
+              type="text"
+              placeholder="Reason?"
+              value={newExtra.label}
+              onChange={(e) => setNewExtra(p => ({...p, label: e.target.value}))}
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            <input 
+              type="number"
+              placeholder="$"
+              value={newExtra.amount}
+              onChange={(e) => setNewExtra(p => ({...p, amount: e.target.value}))}
+              className="w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            <button 
+              onClick={handleAddExtra}
+              className="bg-slate-900 text-white p-2 rounded-lg hover:bg-slate-800 transition-colors"
             >
-              <Plus size={14} /> Add Row
+              <Plus size={16} />
             </button>
           </div>
 
-          <div className="space-y-4">
-            {formData.articles.map(a => (
-              <div
-                key={a.id}
-                className="grid grid-cols-12 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100"
-              >
-                <div className="col-span-4">
-                  <input
-                    placeholder="Article Ref"
-                    value={a.name}
-                    onChange={(e) => updateArticle(a.id, 'name', e.target.value)}
-                    className="w-full bg-white border border-slate-200 p-2 rounded-lg text-xs font-bold"
-                  />
+          <div className="space-y-2">
+            {formData.extraCosts.map(extra => (
+              <div key={extra.id} className="flex justify-between items-center bg-slate-50/50 p-3 rounded-xl border border-slate-100 group">
+                <div className="flex flex-col">
+                  <span className="text-[10px] font-black text-slate-400 uppercase">Charge</span>
+                  <span className="text-xs font-bold text-slate-700">{extra.label}</span>
                 </div>
-                <div className="col-span-3">
-                  <input
-                    placeholder="Variant"
-                    value={a.variant}
-                    onChange={(e) => updateArticle(a.id, 'variant', e.target.value)}
-                    className="w-full bg-white border border-slate-200 p-2 rounded-lg text-xs font-bold"
-                  />
-                </div>
-                <div className="col-span-2">
-                  <input
-                    type="number"
-                    placeholder="Qty"
-                    onChange={(e) =>
-                      updateArticle(a.id, 'qty', parseInt(e.target.value) || 0)
-                    }
-                    className="w-full bg-white border border-slate-200 p-2 rounded-lg text-xs font-bold"
-                  />
-                </div>
-                <div className="col-span-2">
-                  <input
-                    type="number"
-                    placeholder="Cost"
-                    onChange={(e) =>
-                      updateArticle(a.id, 'cost', parseFloat(e.target.value) || 0)
-                    }
-                    className="w-full bg-white border border-slate-200 p-2 rounded-lg text-xs font-bold"
-                  />
-                </div>
-                <div className="col-span-1 flex justify-center">
-                  <button
-                    onClick={() => removeRow(a.id)}
-                    className="text-slate-300 hover:text-rose-500"
+                <div className="flex items-center gap-4">
+                  <div className="text-right">
+                    <p className="text-[10px] font-black text-slate-400 uppercase">Amount</p>
+                    <p className="text-xs font-black text-blue-600">${extra.amount.toLocaleString()}</p>
+                  </div>
+                  <button 
+                    onClick={() => removeExtraCost(extra.id)}
+                    className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 transition-all"
                   >
-                    <Trash2 size={16} />
+                    <X size={16} />
                   </button>
                 </div>
               </div>
             ))}
           </div>
         </div>
-      </div>
-
-      {/* RIGHT */}
-      <div className="lg:col-span-4 space-y-6">
-        <div className="bg-slate-900 text-white p-8 rounded-3xl shadow-2xl shadow-slate-900/40 overflow-hidden relative">
-            <div className="absolute -right-4 -top-4 w-24 h-24 bg-blue-600/20 rounded-full blur-3xl" />
-
-            <div className="relative z-10">
-              <h3 className="text-xs font-black text-blue-400 uppercase tracking-[0.2em] mb-6">
-                Total Valuation
-              </h3>
-
-              <div className="space-y-4">
-                {formData.articles.map((art, idx) => {
-                  const lineTotal = art.qty * art.cost;
-
-                  return (
-                    <div
-                      key={art.id}
-                      className="flex justify-between items-center text-xs"
-                    >
-                      <span className="text-slate-400 font-bold truncate pr-4">
-                        Item {idx + 1}
-                      </span>
-                      <span className="font-black text-blue-200 tabular-nums">
-                        ${lineTotal.toLocaleString()}
-                      </span>
-                    </div>
-                  );
-                })}
-
-                <div className="h-px bg-slate-800 my-4" />
-
-                <div className="flex justify-between items-end">
-                  <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                    Grand Total
-                  </span>
-                  <span className="text-3xl font-black text-white tabular-nums">
-                    ${total.toLocaleString()}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
 
         <div className="bg-blue-50 p-6 rounded-2xl border border-blue-100">
           <h4 className="text-[10px] font-black text-blue-800 uppercase tracking-widest mb-3 flex items-center gap-2">
@@ -289,31 +272,28 @@ const CreateOrderView = ({ onBack, onSave }) => {
           </h4>
           <textarea
             rows="3"
-            onChange={(e) =>
-              setFormData({ ...formData, notes: e.target.value })
-            }
-            className="w-full bg-transparent text-xs font-bold resize-none focus:outline-none"
+            value={formData.notes}
+            onChange={(e) => handleInputChange('notes', e.target.value)}
+            className="w-full bg-transparent text-xs font-bold resize-none focus:outline-none placeholder:text-blue-300/50"
             placeholder="Special instructions…"
           />
         </div>
 
         <div className="space-y-3">
-          <PrimaryButton
-            className="w-full py-4"
-            icon={Save}
-            onClick={() => onSave(formData)}
-          >
-            Finalize Batch
-          </PrimaryButton>
-          <SecondaryButton
-            className="w-full py-4"
-            icon={ArrowLeft}
-            onClick={onBack}
-          >
-            Cancel
-          </SecondaryButton>
+          <PrimaryButton className="w-full py-4" icon={Save} onClick={() => onSave(formData)}>Finalize Order</PrimaryButton>
+          <SecondaryButton className="w-full py-4" icon={ArrowLeft} onClick={onBack}>Cancel</SecondaryButton>
         </div>
       </div>
+
+      <AddArticleModal 
+        isOpen={isModalOpen} 
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingArticle(null);
+        }} 
+        onConfirm={handleSaveArticle} 
+        initialData={editingArticle} // This prop allows the modal to populate existing data
+      />
     </div>
   );
 };

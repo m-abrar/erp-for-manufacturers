@@ -4,7 +4,7 @@ import { Search, Filter, Download, MoreHorizontal } from 'lucide-react';
 import SecondaryButton from '../../components/ui/SecondaryButton';
 import StatusBadge from '../../components/ui/StatusBadge';
 
-export default function OrdersControlCenter({ orders, onSelectOrder }) {
+export default function OrdersIndexCenter({ orders, onSelectOrder }) {
   const [searchTerm, setSearchTerm] = useState('');
   const filteredOrders = orders.filter(o => 
     o.client.toLowerCase().includes(searchTerm.toLowerCase()) || 
